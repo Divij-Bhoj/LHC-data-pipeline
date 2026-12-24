@@ -56,6 +56,14 @@ bool check_mean(const char* name, const std::vector<double>& pts, double low, do
     return check(name, "mean pT [GeV]", pts.empty() ? 0.0 : sum / pts.size(), low, high);
 }
 
+bool check_share_above(const char* name, const std::vector<double>& pts, double cut,
+                       double low, double high) {
+    auto above = std::count_if(pts.begin(), pts.end(), [cut](double pt) { return pt > cut; });
+    char quantity[32];
+    std::snprintf(quantity, sizeof quantity, "%% above %g GeV", cut);
+    return check(name, quantity, pts.empty() ? 0.0 : 100.0 * above / pts.size(), low, high);
+}
+
 // In a smooth distribution the largest value appears once. A clamped one
 // repeats its limit many times.
 bool check_no_stacking(const char* name, const std::vector<double>& pts) {
@@ -71,7 +79,12 @@ int main() {
     bool ok = true;
 
     auto qcd_jets = sample_pt(&Gen::generate_qcd_background, is_jet);
-    ok &= check_mean("QCD jets", qcd_jets, 22, 32);
+    ok &= check_mean("QCD jets", qcd_jets, 28, 32);
+    // For pT^-4 from 20 GeV, (20/40)^3 = 12.5% of jets are above 40 GeV and
+    // (20/120)^3 = 0.46% are above 120 GeV. For pT^-5 it is 6.3% and 0.08%.
+    ok &= check_share_above("QCD jets", qcd_jets, 40, 11.5, 13.5);
+    ok &= check_share_above("QCD jets", qcd_jets, 120, 0.35, 0.60);
+    ok &= check_no_stacking("QCD jets", qcd_jets);
 
     ok &= check_mean("Z jets",         sample_pt(&Gen::generate_z_to_mumu,      is_jet),       45, 62);
     ok &= check_mean("ttbar jets",     sample_pt(&Gen::generate_ttbar,          is_jet),       85, 110);

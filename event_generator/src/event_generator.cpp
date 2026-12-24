@@ -302,18 +302,22 @@ Event EventGenerator::generate_qcd_background() {
     int n_jets = njet_dist(rng_);
     evt.num_jets = n_jets;
 
+    // Power-law spectrum: inverse CDF of p(pT) ~ pT^-4 between 20 and 2000 GeV.
+    // The CDF of pT^-4 goes as pT^-3, hence the cube root. Both limits are part
+    // of the CDF, so no jets pile up at the upper one.
+    constexpr double PT_MIN = 20.0, PT_MAX = 2000.0;
+    const double tail_min = std::pow(PT_MIN / PT_MAX, 3);
+
     for (int i = 0; i < n_jets; ++i) {
-        // power-law spectrum: sample via inverse CDF of p(pT) ~ pT^-4
         double u = uniform_01_(rng_);
-        double jpt = 20.0 / std::pow(std::max(u, 0.001), 0.25);
-        if (jpt > 2000.0) jpt = 2000.0;
+        double jpt = PT_MIN / std::cbrt(1.0 - u * (1.0 - tail_min));
         evt.particles.push_back(make_jet(jpt, std::normal_distribution<double>(0.0, 2.5)(rng_), phi_dist_(rng_)));
     }
 
     // ~5% of QCD events produce a fake (non-isolated) muon from heavy-flavor decay
     if (uniform_01_(rng_) < 0.05) {
         // The muon only carries part of its parent jet's momentum, so it has to
-        // stay softer than the jets above (mean ~20 GeV vs ~27 GeV).
+        // stay softer than the jets above (mean ~20 GeV vs ~30 GeV).
         double lpt = 10.0 + pt_exp_(rng_);
         auto mu = make_muon(lpt, eta_dist_(rng_), phi_dist_(rng_), uniform_01_(rng_) < 0.5 ? +1 : -1);
         mu.is_isolated = false;  // this is the key — isolation kills fakes
