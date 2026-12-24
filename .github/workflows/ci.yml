@@ -27,6 +27,9 @@ jobs:
     - name: Run Generator Smoke Test
       run: ./event_generator/build/event_generator -n 100
 
+    - name: Check Event Kinematics
+      run: ctest --test-dir event_generator/build --output-on-failure --no-tests=error
+
   lint-python:
     runs-on: ubuntu-latest
     steps:

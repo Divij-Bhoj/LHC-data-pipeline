@@ -72,10 +72,15 @@ Particle EventGenerator::make_electron(double pt, double eta, double phi, int ch
 // from minimum-bias interactions. The count follows a Poisson distribution
 // centered around the configured mean pileup.
 void EventGenerator::add_pileup_particles(Event& evt) {
+    // Exponential pT from 0.5 GeV with a mean of 1 GeV, cut off at 5 GeV so
+    // that pileup stays soft. The cutoff is built into the inverse CDF:
+    // clamping would pile particles up at exactly 5 GeV.
+    constexpr double PT_MIN = 0.5, PT_MAX = 5.0, PT_SLOPE = 0.5;
+    const double cdf_max = 1.0 - std::exp(-(PT_MAX - PT_MIN) / PT_SLOPE);
+
     int n = pileup_dist_(rng_);
     for (int i = 0; i < n; ++i) {
-        double pt = 0.5 + pt_exp_(rng_);
-        if (pt > 5.0) pt = 5.0;  // pileup stays soft
+        double pt = PT_MIN - PT_SLOPE * std::log(1.0 - uniform_01_(rng_) * cdf_max);
         int pdg_choices[] = {pdg::PION_PLUS, -pdg::PION_PLUS, pdg::KAON_PLUS, -pdg::KAON_PLUS};
         Particle p{};
         p.pdg_id = pdg_choices[static_cast<int>(uniform_01_(rng_) * 4) % 4];
@@ -202,10 +207,12 @@ Event EventGenerator::generate_z_to_mumu() {
     evt.particles.push_back(mu2);
 
 
-    // toss in a few ISR jets
+    // toss in a few ISR jets. They are what the Z recoils against, so
+    // they fall off on the same ~33 GeV scale as the Z pT, starting from
+    // the 20 GeV jet threshold (mean ~53 GeV).
     int n_jets = std::poisson_distribution<int>(2)(rng_);
     for (int i = 0; i < n_jets; ++i) {
-        double jpt = 20.0 + pt_exp_(rng_) * 50.0;
+        double jpt = 20.0 + z_pt_dist(rng_);
         evt.particles.push_back(make_jet(jpt, eta_dist_(rng_), phi_dist_(rng_)));
     }
 
@@ -295,17 +302,23 @@ Event EventGenerator::generate_qcd_background() {
     int n_jets = njet_dist(rng_);
     evt.num_jets = n_jets;
 
+    // Power-law spectrum: inverse CDF of p(pT) ~ pT^-4 between 20 and 2000 GeV.
+    // The CDF of pT^-4 goes as pT^-3, hence the cube root. Both limits are part
+    // of the CDF, so no jets pile up at the upper one.
+    constexpr double PT_MIN = 20.0, PT_MAX = 2000.0;
+    const double tail_min = std::pow(PT_MIN / PT_MAX, 3);
+
     for (int i = 0; i < n_jets; ++i) {
-        // power-law spectrum: sample via inverse CDF of p(pT) ~ pT^-4
         double u = uniform_01_(rng_);
-        double jpt = 20.0 / std::pow(std::max(u, 0.001), 0.25);
-        if (jpt > 2000.0) jpt = 2000.0;
+        double jpt = PT_MIN / std::cbrt(1.0 - u * (1.0 - tail_min));
         evt.particles.push_back(make_jet(jpt, std::normal_distribution<double>(0.0, 2.5)(rng_), phi_dist_(rng_)));
     }
 
     // ~5% of QCD events produce a fake (non-isolated) muon from heavy-flavor decay
     if (uniform_01_(rng_) < 0.05) {
-        double lpt = 10.0 + pt_exp_(rng_) * 20.0;
+        // The muon only carries part of its parent jet's momentum, so it has to
+        // stay softer than the jets above (mean ~20 GeV vs ~30 GeV).
+        double lpt = 10.0 + pt_exp_(rng_);
         auto mu = make_muon(lpt, eta_dist_(rng_), phi_dist_(rng_), uniform_01_(rng_) < 0.5 ? +1 : -1);
         mu.is_isolated = false;  // this is the key — isolation kills fakes
         evt.particles.push_back(mu);

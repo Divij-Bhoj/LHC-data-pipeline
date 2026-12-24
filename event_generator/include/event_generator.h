@@ -118,7 +118,7 @@ private:
     std::uniform_real_distribution<double>  uniform_01_{0.0, 1.0};
     std::uniform_real_distribution<double>  phi_dist_{-constants::PI, constants::PI};
     std::normal_distribution<double>        eta_dist_{0.0, 2.5};
-    std::exponential_distribution<double>   pt_exp_{0.1};
+    std::exponential_distribution<double>   pt_exp_{0.1};  // already in GeV, mean 10 (rate = 1/mean)
     std::poisson_distribution<int>          pileup_dist_{25};
 
     // internal helpers
