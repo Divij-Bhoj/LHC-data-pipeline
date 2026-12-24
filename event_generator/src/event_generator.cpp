@@ -72,10 +72,15 @@ Particle EventGenerator::make_electron(double pt, double eta, double phi, int ch
 // from minimum-bias interactions. The count follows a Poisson distribution
 // centered around the configured mean pileup.
 void EventGenerator::add_pileup_particles(Event& evt) {
+    // Exponential pT from 0.5 GeV with a mean of 1 GeV, cut off at 5 GeV so
+    // that pileup stays soft. The cutoff is built into the inverse CDF:
+    // clamping would pile particles up at exactly 5 GeV.
+    constexpr double PT_MIN = 0.5, PT_MAX = 5.0, PT_SLOPE = 0.5;
+    const double cdf_max = 1.0 - std::exp(-(PT_MAX - PT_MIN) / PT_SLOPE);
+
     int n = pileup_dist_(rng_);
     for (int i = 0; i < n; ++i) {
-        double pt = 0.5 + pt_exp_(rng_);
-        if (pt > 5.0) pt = 5.0;  // pileup stays soft
+        double pt = PT_MIN - PT_SLOPE * std::log(1.0 - uniform_01_(rng_) * cdf_max);
         int pdg_choices[] = {pdg::PION_PLUS, -pdg::PION_PLUS, pdg::KAON_PLUS, -pdg::KAON_PLUS};
         Particle p{};
         p.pdg_id = pdg_choices[static_cast<int>(uniform_01_(rng_) * 4) % 4];

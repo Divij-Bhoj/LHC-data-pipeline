@@ -1,16 +1,18 @@
 // test_kinematics.cpp
 //
-// Checks that the mean pT of jets and fake muons stays in a sensible range
-// for each process. A wrong scale factor on a pT distribution still gives
-// valid-looking events, so the smoke test alone does not notice it.
+// Checks the pT distributions of each process: that the mean is in a sensible
+// range, and that values do not stack up at a cutoff. Such mistakes still give
+// valid-looking events, so the smoke test alone does not notice them.
 //
 // The ranges are wide compared to the statistical error of these samples
 // (well under 1 GeV), so a failure means that a distribution changed.
 
 #include "event_generator.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <vector>
 
 namespace {
 
@@ -24,22 +26,42 @@ bool is_fake_muon(const lhc::Particle& p) {
     return std::abs(p.pdg_id) == lhc::pdg::MUON && !p.is_isolated;
 }
 
-// Generates a sample and checks the mean pT [GeV] of the selected particles.
-bool check_mean_pt(const char* name, lhc::Event (lhc::EventGenerator::*process)(),
-                   bool (*select)(const lhc::Particle&), double low, double high) {
+bool is_pileup(const lhc::Particle& p) {
+    return std::abs(p.pdg_id) == lhc::pdg::PION_PLUS || std::abs(p.pdg_id) == lhc::pdg::KAON_PLUS;
+}
+
+// Generates events of one process and returns the pT [GeV] of the selected particles.
+std::vector<double> sample_pt(lhc::Event (lhc::EventGenerator::*process)(),
+                              bool (*select)(const lhc::Particle&)) {
     lhc::EventGenerator gen(1, 2026);
-    double sum = 0;
-    long count = 0;
+    std::vector<double> pts;
     for (int i = 0; i < EVENTS_PER_PROCESS; ++i) {
         for (const auto& p : (gen.*process)().particles) {
-            if (select(p)) { sum += p.pt; ++count; }
+            if (select(p)) pts.push_back(p.pt);
         }
     }
-    double mean = count > 0 ? sum / count : 0.0;
-    bool ok = mean > low && mean < high;
-    std::printf("%-4s %-16s mean pT = %6.1f GeV, expected %.0f-%.0f (%ld particles)\n",
-                ok ? "ok" : "FAIL", name, mean, low, high, count);
+    return pts;
+}
+
+bool check(const char* name, const char* quantity, double value, double low, double high) {
+    bool ok = value >= low && value <= high;
+    std::printf("%-4s %-14s %-24s = %8.3f, expected %g to %g\n",
+                ok ? "ok" : "FAIL", name, quantity, value, low, high);
     return ok;
+}
+
+bool check_mean(const char* name, const std::vector<double>& pts, double low, double high) {
+    double sum = 0;
+    for (double pt : pts) sum += pt;
+    return check(name, "mean pT [GeV]", pts.empty() ? 0.0 : sum / pts.size(), low, high);
+}
+
+// In a smooth distribution the largest value appears once. A clamped one
+// repeats its limit many times.
+bool check_no_stacking(const char* name, const std::vector<double>& pts) {
+    double max = pts.empty() ? 0.0 : *std::max_element(pts.begin(), pts.end());
+    auto repeats = std::count(pts.begin(), pts.end(), max);
+    return check(name, "particles at maximum pT", static_cast<double>(repeats), 1, 1);
 }
 
 } // namespace
@@ -47,9 +69,17 @@ bool check_mean_pt(const char* name, lhc::Event (lhc::EventGenerator::*process)(
 int main() {
     using Gen = lhc::EventGenerator;
     bool ok = true;
-    ok &= check_mean_pt("QCD jets",       &Gen::generate_qcd_background, is_jet,       22, 32);
-    ok &= check_mean_pt("Z jets",         &Gen::generate_z_to_mumu,      is_jet,       45, 62);
-    ok &= check_mean_pt("ttbar jets",     &Gen::generate_ttbar,          is_jet,       85, 110);
-    ok &= check_mean_pt("QCD fake muons", &Gen::generate_qcd_background, is_fake_muon, 16, 24);
+
+    auto qcd_jets = sample_pt(&Gen::generate_qcd_background, is_jet);
+    ok &= check_mean("QCD jets", qcd_jets, 22, 32);
+
+    ok &= check_mean("Z jets",         sample_pt(&Gen::generate_z_to_mumu,      is_jet),       45, 62);
+    ok &= check_mean("ttbar jets",     sample_pt(&Gen::generate_ttbar,          is_jet),       85, 110);
+    ok &= check_mean("QCD fake muons", sample_pt(&Gen::generate_qcd_background, is_fake_muon), 16, 24);
+
+    auto pileup = sample_pt(&Gen::generate_qcd_background, is_pileup);
+    ok &= check_mean("pileup", pileup, 0.8, 1.2);
+    ok &= check_no_stacking("pileup", pileup);
+
     return ok ? 0 : 1;
 }
