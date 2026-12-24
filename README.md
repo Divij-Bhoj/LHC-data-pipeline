@@ -152,9 +152,11 @@ lhc-data-pipeline/
 │   ├── CMakeLists.txt          # CMake build with FetchContent
 │   ├── include/
 │   │   └── event_generator.h   # Core classes and physics constants
-│   └── src/
-│       ├── event_generator.cpp # Physics process implementations
-│       └── main.cpp            # CLI entry point
+│   ├── src/
+│   │   ├── event_generator.cpp # Physics process implementations
+│   │   └── main.cpp            # CLI entry point
+│   └── tests/
+│       └── test_kinematics.cpp # Mean pT check per process (run with ctest)
 ├── pipeline/                   # Python streaming pipeline
 │   ├── config.py               # Centralized configuration
 │   ├── producer.py             # Kafka producer (stdin → Kafka)

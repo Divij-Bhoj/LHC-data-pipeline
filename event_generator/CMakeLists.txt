@@ -32,6 +32,13 @@ add_executable(event_generator src/main.cpp)
 target_link_libraries(event_generator PRIVATE event_generator_lib)
 target_compile_options(event_generator PRIVATE -Wall -Wextra -O2)
 
+# ── Tests ────────────────────────────────────────────────────
+enable_testing()
+add_executable(test_kinematics tests/test_kinematics.cpp)
+target_link_libraries(test_kinematics PRIVATE event_generator_lib)
+target_compile_options(test_kinematics PRIVATE -Wall -Wextra -O2)
+add_test(NAME kinematics COMMAND test_kinematics)
+
 # ── Install ──────────────────────────────────────────────────
 install(TARGETS event_generator RUNTIME DESTINATION bin)
 
