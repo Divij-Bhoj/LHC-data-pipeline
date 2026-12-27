@@ -61,7 +61,7 @@ graph LR
 ```
 ┌─────────────────┐     ┌──────────┐     ┌──────────────────┐     ┌───────────┐     ┌───────────┐
 │  C++ Generator   │────▶│  Kafka   │────▶│ Stream Processor │────▶│  SQLite   │────▶│ Dashboard │
-│  ~10⁵ evt/s     │     │ Producer │     │ Trigger Engine   │     │  Storage  │     │  Live UI  │
+│  ~38,000 evt/s  │     │ Producer │     │ Trigger Engine   │     │  Storage  │     │  Live UI  │
 └─────────────────┘     └──────────┘     └──────────────────┘     └───────────┘     └───────────┘
 ```
 
@@ -72,7 +72,9 @@ graph LR
 - Uses Breit-Wigner mass distributions and physically motivated kinematics
 - Configurable pileup, event rates, and random seeds
 - Modern C++17 with CMake build system (FetchContent for [nlohmann/json](https://github.com/nlohmann/json))
-- Outputs JSON at **~10⁵ events/second**
+- Outputs JSON at about **38,000 events/second** at full speed (see below)
+
+Speed measured with `event_generator -n 200000 > /dev/null`, default pileup, Release build: the median of five runs was 37,837 events/s (range 37,688 to 38,267). One thread on an AMD Ryzen 5 9600X, Linux 7.3, GCC 16.2.
 
 ### Kafka Streaming Pipeline
 - **Producer**: Reads JSON events from stdin/file, publishes to Kafka with gzip compression
