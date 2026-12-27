@@ -10,7 +10,6 @@ Usage:
 
 import os
 import sys
-import json
 import time
 import sqlite3
 import argparse
@@ -62,17 +61,11 @@ def api_stats():
         cur.execute("SELECT event_type, COUNT(*) FROM events GROUP BY event_type")
         by_type = {row[0]: row[1] for row in cur.fetchall()}
 
-        # Trigger breakdown
-        trigger_counts = {"single_muon": 0, "dimuon_z": 0, "multi_jet": 0, "high_met": 0}
-        cur.execute("SELECT trigger_bits FROM events WHERE triggered = 1 ORDER BY id DESC LIMIT 5000")
-        for row in cur.fetchall():
-            try:
-                bits = json.loads(row[0])
-                for k in trigger_counts:
-                    if bits.get(k):
-                        trigger_counts[k] += 1
-            except (json.JSONDecodeError, TypeError):
-                pass
+        # Trigger breakdown, over every event: the page divides these by total_events
+        trigger_names = ["single_muon", "dimuon_z", "multi_jet", "high_met"]
+        sums = ", ".join(f"SUM(json_extract(trigger_bits, '$.{t}'))" for t in trigger_names)
+        cur.execute(f"SELECT {sums} FROM events WHERE triggered = 1 AND json_valid(trigger_bits)")
+        trigger_counts = {t: n or 0 for t, n in zip(trigger_names, cur.fetchone())}
 
         # Recent dimuon masses
         cur.execute(

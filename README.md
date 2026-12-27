@@ -24,7 +24,7 @@ The pipeline simulates proton-proton collision events in C++, streams them throu
 
 **Technologies:** C++17 · Apache Kafka · Python · SQLite · JavaScript · Chart.js · Flask · Docker
 
-> **See also:** [LHCEventAnalysis](https://github.com/Divij-Bhoj/LHCEventAnalysis) — my batch analysis pipeline (C++/ROOT/FastJet) that complements this streaming project.
+> **See also:** [LHCEventAnalysis](https://github.com/Divij-Bhoj/LHCEventAnalysis) — my batch analysis pipeline (C++/ROOT) that complements this streaming project.
 
 ---
 
@@ -61,7 +61,7 @@ graph LR
 ```
 ┌─────────────────┐     ┌──────────┐     ┌──────────────────┐     ┌───────────┐     ┌───────────┐
 │  C++ Generator   │────▶│  Kafka   │────▶│ Stream Processor │────▶│  SQLite   │────▶│ Dashboard │
-│  ~10⁵ evt/s     │     │ Producer │     │ Trigger Engine   │     │  Storage  │     │  Live UI  │
+│  ~38,000 evt/s  │     │ Producer │     │ Trigger Engine   │     │  Storage  │     │  Live UI  │
 └─────────────────┘     └──────────┘     └──────────────────┘     └───────────┘     └───────────┘
 ```
 
@@ -72,12 +72,14 @@ graph LR
 - Uses Breit-Wigner mass distributions and physically motivated kinematics
 - Configurable pileup, event rates, and random seeds
 - Modern C++17 with CMake build system (FetchContent for [nlohmann/json](https://github.com/nlohmann/json))
-- Outputs JSON at **~10⁵ events/second**
+- Outputs JSON at about **38,000 events/second** at full speed (see below)
+
+Speed measured with `event_generator -n 200000 > /dev/null`, default pileup, Release build: the median of five runs was 37,837 events/s (range 37,688 to 38,267). One thread on an AMD Ryzen 5 9600X, Linux 7.3, GCC 16.2.
 
 ### Kafka Streaming Pipeline
 - **Producer**: Reads JSON events from stdin/file, publishes to Kafka with gzip compression
 - **Consumer**: Subscribes to raw events, applies trigger logic, stores to SQLite
-- Retry logic and configurable batch sizes for production-grade reliability
+- Both retry the connection if Kafka is not ready yet
 - Docker Compose setup with KRaft mode (no Zookeeper required)
 
 ### Physics Trigger System
@@ -120,19 +122,21 @@ chmod +x scripts/setup.sh
 docker compose up -d
 ```
 
-### 3. Generate & Stream Events
+### 3. Process Events
 
 ```bash
-# Terminal 1: Generate events and publish to Kafka
+# Terminal 1: Consume from Kafka, apply triggers, store in SQLite
+python -m pipeline.consumer
+```
+
+### 4. Generate & Stream Events
+
+```bash
+# Terminal 2: Generate events and publish to Kafka
 ./event_generator/build/event_generator -n 50000 --rate 500 | python -m pipeline.producer
 ```
 
-### 4. Process Events
-
-```bash
-# Terminal 2: Consume from Kafka, apply triggers, store in SQLite
-python -m pipeline.consumer
-```
+Steps 3 and 4 work in either order. The first time it runs, the consumer reads every event still in the topic; after a restart it carries on from where it stopped.
 
 ### 5. Launch Dashboard
 
@@ -175,6 +179,7 @@ lhc-data-pipeline/
 │   └── setup.sh                # Automated setup
 ├── docker-compose.yml          # Kafka (KRaft mode)
 ├── requirements.txt            # Python dependencies
+├── tests/                      # Python tests (python -m unittest discover -s tests -t .)
 └── data/                       # Runtime data (git-ignored)
 ```
 
@@ -231,7 +236,7 @@ All pipeline parameters are configurable via `pipeline/config.py` or environment
 
 | Component | Technology | Purpose |
 |-----------|-----------|---------|
-| Event Generator | **C++17**, CMake, nlohmann/json | High-performance physics simulation |
+| Event Generator | **C++17**, CMake, nlohmann/json | Physics simulation |
 | Message Broker | **Apache Kafka** (KRaft) | Distributed event streaming |
 | Stream Processing | **Python**, kafka-python | Trigger logic and filtering |
 | Storage | **SQLite** | Event and statistics persistence |

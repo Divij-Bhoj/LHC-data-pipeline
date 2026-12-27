@@ -1,6 +1,6 @@
 # LHC Data Pipeline - Python Dependencies
 
-kafka-python>=2.0.2
+kafka-python>=2.3,<3  # 3.x removed NoBrokersAvailable, which the producer and consumer import
 flask>=3.0.0
 flask-socketio>=5.3.0
 eventlet>=0.33.3
