@@ -175,6 +175,7 @@ lhc-data-pipeline/
 │   └── setup.sh                # Automated setup
 ├── docker-compose.yml          # Kafka (KRaft mode)
 ├── requirements.txt            # Python dependencies
+├── tests/                      # Python tests (python -m unittest discover -s tests -t .)
 └── data/                       # Runtime data (git-ignored)
 ```
 
