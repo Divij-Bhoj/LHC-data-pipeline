@@ -79,7 +79,7 @@ Speed measured with `event_generator -n 200000 > /dev/null`, default pileup, Rel
 ### Kafka Streaming Pipeline
 - **Producer**: Reads JSON events from stdin/file, publishes to Kafka with gzip compression
 - **Consumer**: Subscribes to raw events, applies trigger logic, stores to SQLite
-- Retry logic and configurable batch sizes for production-grade reliability
+- Both retry the connection if Kafka is not ready yet
 - Docker Compose setup with KRaft mode (no Zookeeper required)
 
 ### Physics Trigger System
@@ -236,7 +236,7 @@ All pipeline parameters are configurable via `pipeline/config.py` or environment
 
 | Component | Technology | Purpose |
 |-----------|-----------|---------|
-| Event Generator | **C++17**, CMake, nlohmann/json | High-performance physics simulation |
+| Event Generator | **C++17**, CMake, nlohmann/json | Physics simulation |
 | Message Broker | **Apache Kafka** (KRaft) | Distributed event streaming |
 | Stream Processing | **Python**, kafka-python | Trigger logic and filtering |
 | Storage | **SQLite** | Event and statistics persistence |
