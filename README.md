@@ -87,7 +87,7 @@ Speed measured with `event_generator -n 200000 > /dev/null`, default pileup, Rel
 - **HLT_2mu_Zmass**: Opposite-sign dimuon pair in Z mass window (75–105 GeV)
 - **HLT_4j50**: ≥4 jets with pT > 50 GeV
 - **HLT_met50**: Missing transverse energy > 50 GeV
-- Computes invariant masses and ΔR separation
+- Computes the dimuon invariant mass
 
 ### Real-Time Dashboard
 - Live event rate monitoring with 30-second rolling window
