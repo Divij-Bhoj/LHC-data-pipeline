@@ -24,7 +24,7 @@ The pipeline simulates proton-proton collision events in C++, streams them throu
 
 **Technologies:** C++17 · Apache Kafka · Python · SQLite · JavaScript · Chart.js · Flask · Docker
 
-> **See also:** [LHCEventAnalysis](https://github.com/Divij-Bhoj/LHCEventAnalysis) — my batch analysis pipeline (C++/ROOT/FastJet) that complements this streaming project.
+> **See also:** [LHCEventAnalysis](https://github.com/Divij-Bhoj/LHCEventAnalysis) — my batch analysis pipeline (C++/ROOT) that complements this streaming project.
 
 ---
 
