@@ -221,7 +221,9 @@ def create_consumer(bootstrap_servers: str, topic: str, group: str,
                 topic,
                 bootstrap_servers=bootstrap_servers,
                 group_id=group,
-                auto_offset_reset="latest",
+                # A group with no saved offset starts at the oldest event. "latest" would
+                # skip everything published before the consumer finished joining.
+                auto_offset_reset="earliest",
                 enable_auto_commit=True,
                 value_deserializer=lambda m: json.loads(m.decode("utf-8")),
                 consumer_timeout_ms=1000,

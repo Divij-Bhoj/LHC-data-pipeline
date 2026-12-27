@@ -120,19 +120,21 @@ chmod +x scripts/setup.sh
 docker compose up -d
 ```
 
-### 3. Generate & Stream Events
+### 3. Process Events
 
 ```bash
-# Terminal 1: Generate events and publish to Kafka
+# Terminal 1: Consume from Kafka, apply triggers, store in SQLite
+python -m pipeline.consumer
+```
+
+### 4. Generate & Stream Events
+
+```bash
+# Terminal 2: Generate events and publish to Kafka
 ./event_generator/build/event_generator -n 50000 --rate 500 | python -m pipeline.producer
 ```
 
-### 4. Process Events
-
-```bash
-# Terminal 2: Consume from Kafka, apply triggers, store in SQLite
-python -m pipeline.consumer
-```
+Steps 3 and 4 work in either order. The first time it runs, the consumer reads every event still in the topic; after a restart it carries on from where it stopped.
 
 ### 5. Launch Dashboard
 
